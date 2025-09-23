@@ -1,28 +1,37 @@
 <template>
   <div id="app">
-    <router-view />
+    <Header />
+    <main>
+      <router-view />
+    </main>
+    <Footer />
   </div>
 </template>
 
 <script>
+import Header from './components/Header.vue'
+import Footer from './components/Footer.vue'
+
+import { useAuthStore } from '@/stores/auth'
+import { onMounted } from 'vue'
+
 export default {
-  name: 'App'
+  name: 'App',
+  components: {
+    Header,
+    Footer
+  },
+   setup() {
+    const authStore = useAuthStore()
+
+    onMounted(() => {
+      // Инициализируем аутентификацию при загрузке приложения
+      console.log('🔄 Инициализация аутентификации...')
+      authStore.initAuth()
+    })
+
+    // Не забываем возвращать то, что нужно в template
+    return {}
+  }
 }
 </script>
-
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: 'Arial', sans-serif;
-  background-color: #f5f5f5;
-}
-
-#app {
-  min-height: 100vh;
-}
-</style>

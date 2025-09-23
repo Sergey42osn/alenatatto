@@ -1,0 +1,35 @@
+alenatatto/
+├── client/
+│   ├── public/
+│   │   └── index.html
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── Header.vue
+│   │   │   ├── Footer.vue
+│   │   │   └── Gallery.vue
+│   │   ├── views/
+│   │   │   ├── Home.vue
+│   │   │   ├── Portfolio.vue
+│   │   │   ├── Services.vue
+│   │   │   ├── About.vue
+│   │   │   └── Contact.vue
+│   │   ├── App.vue
+│   │   ├── main.js
+│   │   ├── router.js
+│   │   └── styles/
+│   │       └── main.css
+│   ├── package.json
+│   └── vue.config.js
+├── server/
+│   ├── routes/
+│   │   ├── appointments.js
+│   │   ├── portfolio.js
+│   │   └── contact.js
+│   ├── models/
+│   │   ├── Appointment.js
+│   │   └── Contact.js
+│   ├── app.js
+│   ├── package.json
+│   └── .env
+├── package.json
+└── README.md

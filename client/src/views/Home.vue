@@ -1,78 +1,100 @@
 <template>
   <div class="home">
-    <h1>Татуаж Алена</h1>
-    <div class="blocks-container">
-      <div class="block" @click="goToServices">
-        <h2>Выбрать услугу</h2>
-        <p>Посмотрите наши услуги и цены</p>
+    <section class="hero">
+      <div class="hero-content">
+        <h1>Alena Tattoo Studio</h1>
+        <p>Искусство, которое останется с вами навсегда</p>
+        <router-link to="/contact" class="cta-button">Записаться</router-link>
       </div>
-      <div class="block" @click="goToTime">
-        <h2>Выбрать время</h2>
-        <p>Забронируйте удобное время</p>
+    </section>
+
+    <section class="features">
+      <div class="container">
+        <h2>Почему выбирают нас</h2>
+        <div class="features-grid">
+          <div class="feature">
+            <h3>Качество</h3>
+            <p>Используем только профессиональное оборудование и материалы</p>
+          </div>
+          <div class="feature">
+            <h3>Гигиена</h3>
+            <p>Строжайшие стандарты стерильности и безопасности</p>
+          </div>
+          <div class="feature">
+            <h3>Опыт</h3>
+            <p>Более 5 лет профессиональной работы в индустрии</p>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script>
 export default {
-  name: 'Home',
-  methods: {
-    goToServices() {
-      this.$router.push('/services')
-    },
-    goToTime() {
-      this.$router.push('/time')
-    }
-  }
+  name: 'Home'
 }
 </script>
 
 <style scoped>
-.home {
-  padding: 20px;
-  text-align: center;
-}
-
-h1 {
-  color: #333;
-  margin-bottom: 40px;
-}
-
-.blocks-container {
+.hero {
+  background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), 
+              url('https://images.unsplash.com/photo-1605649487210-6c4c3eea4b76?ixlib=rb-4.0.3') center/cover;
+  height: 100vh;
   display: flex;
-  justify-content: center;
-  gap: 30px;
-  flex-wrap: wrap;
-}
-
-.block {
-  width: 300px;
-  height: 200px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border-radius: 15px;
-  padding: 20px;
-  cursor: pointer;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: white;
 }
 
-.block:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+.hero-content h1 {
+  font-size: 4rem;
+  margin-bottom: 1rem;
+  color: #ff6b6b;
 }
 
-.block h2 {
-  margin-bottom: 10px;
-  font-size: 24px;
+.hero-content p {
+  font-size: 1.5rem;
+  margin-bottom: 2rem;
 }
 
-.block p {
-  font-size: 16px;
-  opacity: 0.9;
+.cta-button {
+  background: #ff6b6b;
+  color: white;
+  padding: 1rem 2rem;
+  text-decoration: none;
+  border-radius: 5px;
+  font-weight: bold;
+  transition: background 0.3s;
+}
+
+.cta-button:hover {
+  background: #ff5252;
+}
+
+.features {
+  padding: 5rem 0;
+  background: #f8f9fa;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+  margin-top: 3rem;
+}
+
+.feature {
+  background: white;
+  padding: 2rem;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.feature h3 {
+  color: #ff6b6b;
+  margin-bottom: 1rem;
 }
 </style>
