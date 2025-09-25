@@ -1,25 +1,19 @@
 // server/routes/dashboardRoutes.js
-import express from 'express';
-import { dashboardController} from '../controllers/dashboardController.js';
-import { auth } from '../middleware/auth.js';
-import { admin } from '../middleware/admin.js';
+import express from 'express'
+import DashboardController from '../controllers/DashboardController.js'
 
-const router = express.Router();
+const router = express.Router()
 
-// Все маршруты требуют аутентификации и прав администратора
-router.use(auth);
-router.use(admin);
+// Маршруты для дашборда
+router.get('/', DashboardController.getDashboardData)
+router.get('/stats', DashboardController.getStats)
+router.get('/applications/recent', DashboardController.getRecentApplications) // Добавлено /recent
+router.get('/works/recent', DashboardController.getRecentWorks) // Добавлено /recent
 
-// Получение статистики
-router.get('/stats', dashboardController.getStats);
+// Маршруты для записей
+router.get('/bookings/recent', DashboardController.getRecentBookings)
+router.get('/bookings/date', DashboardController.getBookingsByDate)
+router.get('/bookings/slots', DashboardController.getAvailableSlots)
+router.post('/bookings', DashboardController.createBooking)
 
-// Получение последних заявок
-router.get('/recent-applications', dashboardController.getRecentApplications);
-
-// Получение последних работ
-router.get('/recent-works', dashboardController.getRecentWorks);
-
-// Получение всех данных дашборда
-router.get('/data', dashboardController.getDashboardData);
-
-export default router;
+export default router

@@ -49,6 +49,12 @@
         <div v-if="error" class="error-message">
           <i class="fas fa-exclamation-circle"></i> {{ error }}
         </div>
+
+        <!-- Демо данные для разработки -->
+        <div v-if="!isProduction" class="demo-credentials">
+          <p><i class="fas fa-info-circle"></i> Демо доступ:</p>
+          <p><strong>Логин:</strong> admin | <strong>Пароль:</strong> admin123</p>
+        </div>
       </form>
     </div>
   </div>
@@ -57,7 +63,7 @@
 <script>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../../stores/auth'
+import { useAuthStore } from '../../stores/auth' // Исправлен путь
 
 export default {
   name: 'AdminLogin',
@@ -83,49 +89,64 @@ export default {
       default: 'Произошла ошибка при авторизации'
     }
 
-    // Проверка сохраненных учетных данных
+    // Проверка авторизации при загрузке компонента
     onMounted(async () => {
+      // Если пользователь уже авторизован, перенаправляем на dashboard
 
+      console.log(authStore.isAdmin)
+
+      if (authStore.isAuthenticated) {
+        // Дополнительная проверка прав
+        if (authStore.isAdmin || authStore.hasAnyRole(['admin', 'moderator'])) {
+          router.push('/admin/dashboard')
+        } else {
+          // Если нет прав админа, выходим
+          await authStore.logout()
+        }
+        return
+      }
+
+      // Попробуем восстановить сессию
       try {
-        if (!authStore.isAuthenticated) {
-          const isAuthenticated = await authStore.checkAuth()
-          if (!isAuthenticated) {
-            router.push('/admin/login')
-            return
-          }
+        const isAuthenticated = await authStore.checkAuth()
+        if (isAuthenticated && (authStore.isAdmin || authStore.hasAnyRole(['admin']))) {
+          router.push('/admin/dashboard')
         }
-
-        if (!authStore.hasAccess('admin')) {
-          router.push('/access-denied')
-          return
-        }
-
-        console.log(authStore)
-
-        await loadDashboardData()
-        loading.value = false
-
-      } catch (error) {
-        console.error('Dashboard error:', error)
+      } catch (err) {
+        console.log('Требуется авторизация')
         router.push('/admin/login')
       }
 
+      // Заполняем логин из localStorage если есть
+      const savedUsername = localStorage.getItem('username')
+      if (savedUsername) {
+        username.value = savedUsername
+        rememberMe.value = true
+      }
+
+      // Автозаполнение для разработки
+      if (!isProduction) {
+        username.value = 'admin'
+        password.value = 'admin123'
+      }
     })
 
     // Валидация формы
     const isFormValid = computed(() => {
-      return username.value.trim() && password.value.trim() && !usernameError.value && !passwordError.value
+      return username.value.trim() && 
+             password.value.trim() && 
+             !usernameError.value && 
+             !passwordError.value
     })
 
     // Валидация логина
     const validateUsername = () => {
-      const usernameRegex = /^[a-zA-Z0-9_-]{3,20}$/
       if (!username.value.trim()) {
         usernameError.value = 'Логин обязателен для заполнения'
         return false
       }
-      if (!usernameRegex.test(username.value)) {
-        usernameError.value = 'Логин должен содержать 3-20 символов (буквы, цифры, _ или -)'
+      if (username.value.length < 3) {
+        usernameError.value = 'Логин должен содержать минимум 3 символа'
         return false
       }
       usernameError.value = ''
@@ -138,8 +159,8 @@ export default {
         passwordError.value = 'Пароль обязателен для заполнения'
         return false
       }
-      if (password.value.length < 8) {
-        passwordError.value = 'Пароль должен содержать минимум 8 символов'
+      if (password.value.length < 4) {
+        passwordError.value = 'Пароль должен содержать минимум 4 символа'
         return false
       }
       passwordError.value = ''
@@ -162,10 +183,7 @@ export default {
       }
 
       // Валидация перед отправкой
-      const isUsernameValid = validateUsername()
-      const isPasswordValid = validatePassword()
-
-      if (!isUsernameValid || !isPasswordValid) {
+      if (!validateUsername() || !validatePassword()) {
         return
       }
 
@@ -175,21 +193,26 @@ export default {
       try {
         const result = await authStore.login(
           username.value.trim(),
-          password.value.trim(),
-          rememberMe.value
+          password.value.trim()
         )
-
-        console.log(result);
 
         if (result.success) {
           failedAttempts.value = 0
-          // Сохраняем только имя пользователя, а не пароль
+          
+          // Сохраняем логин если выбрано "Запомнить меня"
           if (rememberMe.value) {
-            localStorage.setItem('username', username.value)
+            localStorage.setItem('remembered_username', username.value)
           } else {
-            localStorage.removeItem('username')
+            localStorage.removeItem('remembered_username')
           }
-          router.push('/dashboard')
+
+          // Проверяем права пользователя
+          if (authStore.isAdmin || authStore.hasAnyRole(['admin', 'moderator'])) {
+            router.push('/admin/dashboard')
+          } else {
+            error.value = 'Недостаточно прав для доступа к админке'
+            await authStore.logout()
+          }
         } else {
           failedAttempts.value++
           handleLoginError(result.error)
@@ -208,7 +231,6 @@ export default {
       error.value = errorMessages[errorCode] || errorMessages.default
 
       if (errorCode === 'too_many_attempts') {
-        // Блокировка формы на некоторое время
         loading.value = true
         setTimeout(() => {
           loading.value = false
@@ -219,7 +241,6 @@ export default {
 
     // Обработка забытого пароля
     const handleForgotPassword = () => {
-      // Можно добавить модальное окно или перенаправление
       alert('Функция восстановления пароля временно недоступна. Обратитесь к администратору.')
     }
 
@@ -269,7 +290,6 @@ export default {
     opacity: 0;
     transform: translateY(30px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);

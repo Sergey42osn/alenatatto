@@ -31,7 +31,7 @@ const Application = sequelize.define('Application', {
       isEmail: true
     }
   },
-  serviceId: {
+  service_id: {
     type: DataTypes.INTEGER,
     allowNull: false,
     references: {

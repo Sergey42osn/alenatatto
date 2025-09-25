@@ -15,7 +15,7 @@
                 <li><a href="/admin/profile"><i class="fas fa-user"></i> Мой профиль</a></li>
                 <li><a href="/admin/profile/services"><i class="fas fa-briefcase"></i> Мои услуги</a></li>
                 <li><a href="/admin/profile/portfolio"><i class="fas fa-images"></i> Портфолио</a></li>
-                <li><a href="/admin/profile/appointments"><i class="fas fa-calendar"></i> Мои записи</a></li>
+                <li><a href="/admin/profile/my-bookings"><i class="fas fa-calendar"></i> Мои записи</a></li>
                 <div class="profile-divider"></div>
                 <li><a href="#" @click.prevent="showLogoutConfirm"><i class="fas fa-sign-out-alt"></i> Выйти</a></li>
             </ul>

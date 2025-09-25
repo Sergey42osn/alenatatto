@@ -18,23 +18,21 @@ const generateToken = (userId) => {
 };
 
 const saveToken = async (userId, token) => {
-
   if (!userId || !token) {
     throw new Error('UserId and token are required for saving token');
   }
 
   try {
-    // Создаем дату истечения токена (например, через 24 часа)
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24);
+    // Создаем дату истечения токена
+    const expires_at = new Date();
+    expires_at.setHours(expires_at.getHours() + 24);
 
     const tokenRecord = await Token.create({
-      user_id: userId,       // обязательно
-      token: token,          // обязательно
-      expires_at: expiresAt, // обязательно
+      user_id: userId,
+      token: token,
+      expires_at: expires_at,
+      is_revoked: false
     });
-
-    console.log(tokenRecord);
 
     return tokenRecord;
   } catch (error) {
@@ -46,16 +44,17 @@ const saveToken = async (userId, token) => {
 const revokeUserTokens = async (userId) => {
   try {
     await Token.update(
-      { isRevoked: true },
+      { is_revoked: true },
       {
         where: {
-          userId,
-          isRevoked: false
+          user_id: userId,
+          is_revoked: false
         }
       }
     );
   } catch (error) {
     console.error('Error revoking tokens:', error);
+    throw error;
   }
 };
 
@@ -66,9 +65,7 @@ const validatePassword = async (plainPassword, hashedPassword) => {
       return false;
     }
 
-    // Убираем лишние пробелы
     const trimmedPassword = plainPassword.trim();
-
     return await bcrypt.compare(trimmedPassword, hashedPassword);
   } catch (error) {
     console.error('Password validation error:', error);
@@ -82,9 +79,7 @@ const toSafeObject = (user) => {
 
   const safeUser = { ...user.toJSON ? user.toJSON() : user };
   delete safeUser.password;
-  delete safeUser.resetToken;
-  delete safeUser.resetTokenExpires;
-
+  
   return safeUser;
 };
 
@@ -93,10 +88,10 @@ export const requireActiveUser = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.userId);
 
-    if (!user || user.isActive === false) {
+    if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Аккаунт не активен или удален'
+        message: 'Пользователь не найден'
       });
     }
 
@@ -106,6 +101,28 @@ export const requireActiveUser = async (req, res, next) => {
     res.status(500).json({
       success: false,
       message: 'Ошибка проверки аккаунта'
+    });
+  }
+};
+
+// Мидлвара для проверки админских прав
+export const requireAdmin = async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.userId);
+
+    if (!user || !user.is_admin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Недостаточно прав для выполнения операции'
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error('Admin check error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Ошибка проверки прав доступа'
     });
   }
 };
@@ -125,16 +142,14 @@ export const login = async (req, res) => {
     // Ищем пользователя
     const user = await User.findOne({
       where: {
-        [Op.or]: [
-          { username: username.trim() }
-        ]
+        username: username.trim()
       }
     });
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'invalid_credentials'
+        message: 'Неверные учетные данные'
       });
     }
 
@@ -142,28 +157,18 @@ export const login = async (req, res) => {
     const isValidPassword = await validatePassword(password, user.password);
 
     if (!isValidPassword) {
-      // Логируем попытку неудачного входа (для безопасности)
       console.warn(`Failed login attempt for user: ${user.username}`);
-
       return res.status(401).json({
         success: false,
         message: 'Неверные учетные данные'
       });
     }
 
-    // Обновляем последний вход
-    await user.update({
-      lastLogin: new Date(),
-      loginAttempts: 0 // Сбрасываем счетчик попыток
-    });
-
     // Генерируем токен
     const token = generateToken(user.id);
 
     // Сохраняем токен в базе
-    const sToken = await saveToken(user.id, token, req);
-
-    console.log(sToken);
+    await saveToken(user.id, token);
 
     res.json({
       success: true,
@@ -184,57 +189,49 @@ export const login = async (req, res) => {
 
 export const register = async (req, res) => {
   try {
-    const { username, email, password, name, role = 'user' } = req.body;
+    const { username, password, name, phone, role = 'user' } = req.body;
 
     // Валидация
-    if (!username || !email || !password || !name) {
+    if (!username || !password || !name) {
       return res.status(400).json({
         success: false,
-        message: 'Все поля обязательны для заполнения'
-      });
-    }
-
-    // Проверяем email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Неверный формат email'
+        message: 'Имя пользователя, пароль и имя обязательны для заполнения'
       });
     }
 
     // Проверяем существующего пользователя
     const existingUser = await User.findOne({
       where: {
-        [Op.or]: [
-          { username: username.trim() }
-        ]
+        username: username.trim()
       }
     });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: 'Пользователь с таким email или username уже существует'
+        message: 'Пользователь с таким username уже существует'
       });
     }
 
     // Хешируем пароль
     const hashedPassword = await bcrypt.hash(password.trim(), 12);
 
+    // Определяем is_admin на основе роли
+    const is_admin = role === 'admin';
+
     // Создаем пользователя
     const user = await User.create({
       username: username.trim(),
-      email: email.trim().toLowerCase(),
       password: hashedPassword,
       name: name.trim(),
-      role: role === 'admin' ? 'admin' : 'user', // Защита от неправильных ролей
-      isActive: true
+      phone: phone || null,
+      role: role,
+      is_admin: is_admin
     });
 
     // Генерируем токен
     const token = generateToken(user.id);
-    await saveToken(user.id, token, req);
+    await saveToken(user.id, token);
 
     res.status(201).json({
       success: true,
@@ -257,70 +254,83 @@ export const verifyToken = async (req, res) => {
     const token = req.headers.authorization?.replace('Bearer ', '');
 
     if (!token) {
-      return res.status(401).json({ message: 'Token not provided' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token not provided' 
+      });
     }
 
     // Проверяем JWT токен
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Ищем токен в базе данных с правильными именами полей
+    // Ищем токен в базе данных
     const tokenRecord = await Token.findOne({
       where: {
         token: token,
-        user_id: decoded.userId // используем user_id вместо userId
+        user_id: decoded.userId
       }
     });
 
     if (!tokenRecord) {
-      return res.status(401).json({ message: 'Token not found in database' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token not found in database' 
+      });
     }
 
     // Проверяем не отозван ли токен
     if (tokenRecord.is_revoked) {
-      return res.status(401).json({ message: 'Token revoked' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token revoked' 
+      });
     }
 
     // Проверяем не истек ли токен
     if (new Date() > new Date(tokenRecord.expires_at)) {
-      return res.status(401).json({ message: 'Token expired' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token expired' 
+      });
     }
 
     // Получаем информацию о пользователе
-    const user = await User.findOne({
-      where: { id: decoded.userId },
-      attributes: ['id', 'name', 'is_admin']
-    });
+    const user = await User.findByPk(decoded.userId);
 
     if (!user) {
-      return res.status(401).json({ message: 'User not found' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'User not found' 
+      });
     }
 
     res.json({
+      success: true,
       valid: true,
-      user: {
-        id: user.id,
-        name: user.name,
-        is_admin: is_admin
-      }
+      user: toSafeObject(user)
     });
 
   } catch (error) {
     console.error('Token verification error:', error);
 
     if (error.name === 'JsonWebTokenError') {
-      return res.status(401).json({ message: 'Invalid token' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Invalid token' 
+      });
     }
 
     if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ message: 'Token expired' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Token expired' 
+      });
     }
 
-    if (error.name === 'SequelizeDatabaseError') {
-      console.error('Database error details:', error.message);
-      return res.status(500).json({ message: 'Database error' });
-    }
-
-    res.status(500).json({ message: 'Server error during token verification' });
+    res.status(500).json({ 
+      success: false,
+      message: 'Server error during token verification' 
+    });
   }
 };
 
@@ -330,11 +340,11 @@ export const logout = async (req, res) => {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7);
       await Token.update(
-        { isRevoked: true },
+        { is_revoked: true },
         {
           where: {
             token,
-            isRevoked: false
+            is_revoked: false
           }
         }
       );
@@ -354,7 +364,6 @@ export const logout = async (req, res) => {
   }
 };
 
-// Остальные функции остаются без значительных изменений
 export const logoutAll = async (req, res) => {
   try {
     await revokeUserTokens(req.userId);
@@ -375,17 +384,22 @@ export const getActiveSessions = async (req, res) => {
   try {
     const sessions = await Token.findAll({
       where: {
-        userId: req.userId,
-        isRevoked: false,
-        expiresAt: { [Op.gt]: new Date() }
+        user_id: req.userId,
+        is_revoked: false,
+        expires_at: { [Op.gt]: new Date() }
       },
-      attributes: ['id', 'userAgent', 'ipAddress', 'createdAt', 'expiresAt'],
-      order: [['createdAt', 'DESC']]
+      attributes: ['id', 'token', 'created_at', 'expires_at'],
+      order: [['created_at', 'DESC']]
     });
 
     res.json({
       success: true,
-      sessions
+      sessions: sessions.map(session => ({
+        id: session.id,
+        created_at: session.created_at,
+        expires_at: session.expires_at,
+        isCurrent: req.headers.authorization?.includes(session.token)
+      }))
     });
   } catch (error) {
     console.error('Get sessions error:', error);
@@ -402,7 +416,7 @@ export const revokeSession = async (req, res) => {
     const session = await Token.findOne({
       where: {
         id: sessionId,
-        userId: req.userId
+        user_id: req.userId
       }
     });
 
@@ -413,7 +427,7 @@ export const revokeSession = async (req, res) => {
       });
     }
 
-    await session.update({ isRevoked: true });
+    await session.update({ is_revoked: true });
     res.json({
       success: true,
       message: 'Сессия отозвана успешно'
@@ -429,9 +443,7 @@ export const revokeSession = async (req, res) => {
 
 export const getProfile = async (req, res) => {
   try {
-    const user = await User.findByPk(req.userId, {
-      attributes: { exclude: ['password'] }
-    });
+    const user = await User.findByPk(req.userId);
 
     if (!user) {
       return res.status(404).json({
@@ -449,6 +461,92 @@ export const getProfile = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Ошибка при получении профиля'
+    });
+  }
+};
+
+// Дополнительные функции для работы с пользователями
+export const updateProfile = async (req, res) => {
+  try {
+    const { name, phone, chat_id } = req.body;
+    const user = await User.findByPk(req.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Пользователь не найден'
+      });
+    }
+
+    await user.update({
+      name: name || user.name,
+      phone: phone || user.phone,
+      chat_id: chat_id || user.chat_id
+    });
+
+    res.json({
+      success: true,
+      message: 'Профиль успешно обновлен',
+      user: toSafeObject(user)
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Ошибка при обновлении профиля'
+    });
+  }
+};
+
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Текущий и новый пароль обязательны'
+      });
+    }
+
+    const user = await User.findByPk(req.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Пользователь не найден'
+      });
+    }
+
+    // Проверяем текущий пароль
+    const isValidPassword = await validatePassword(currentPassword, user.password);
+
+    if (!isValidPassword) {
+      return res.status(401).json({
+        success: false,
+        message: 'Неверный текущий пароль'
+      });
+    }
+
+    // Хешируем новый пароль
+    const hashedPassword = await bcrypt.hash(newPassword.trim(), 12);
+
+    await user.update({
+      password: hashedPassword
+    });
+
+    // Отзываем все токены пользователя (безопасность)
+    await revokeUserTokens(req.userId);
+
+    res.json({
+      success: true,
+      message: 'Пароль успешно изменен'
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Ошибка при изменении пароля'
     });
   }
 };

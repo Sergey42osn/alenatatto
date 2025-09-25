@@ -1,3 +1,5 @@
+//server/app.js
+
 import dotenv from 'dotenv';
 dotenv.config();
 import express from 'express';
@@ -7,7 +9,7 @@ import morgan from 'morgan';
 import { initDatabase, closeDatabase } from './models/index.js';
 import authRoutes from './routes/auth.js';
 import serviceRoutes from './routes/serviceRoutes.js';
-//import dashboardRoutes from './routes/dashboardRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
 
 import { EventEmitter } from 'events';
 EventEmitter.defaultMaxListeners = 20;
@@ -15,7 +17,7 @@ EventEmitter.defaultMaxListeners = 20;
 const app = express();
 
 const corsOptions = {
-  origin: process.env.CLIENT_URL || 'http://localhost:5175',
+  origin: process.env.CLIENT_URL || 'http://localhost:5174',
   credentials: true,
   optionsSuccessStatus: 200
 };
@@ -40,6 +42,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use('/api/auth', authRoutes);
+
+app.use('/api/dashboard', dashboardRoutes);
 
 app.use('/api/services', serviceRoutes);
 //app.use('/api/dashboard', dashboardRoutes);

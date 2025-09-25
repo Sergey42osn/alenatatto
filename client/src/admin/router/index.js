@@ -6,6 +6,7 @@ import AdminProfilePortfolio from '../views/AdminPortfolio.vue'
 import AdminProfileServices from '../views/AdminProfileServices.vue'
 import AdminAppointments from '../views/AdminAppointments.vue'
 import AdminProfile from '../views/AdminProfile.vue'
+import AdminProfileMyBooking from '../views/profile/AdminProfileMyBooking.vue'
 
 // Экспортируем массив маршрутов отдельно
 export const adminRoutes = [
@@ -20,18 +21,6 @@ export const adminRoutes = [
     name: 'AdminDashboard',
     component: AdminDashboard,
     meta: { requiresAuth: true, title: 'Панель управления' }
-  },
-  {
-    path: '/admin/profile//portfolio',
-    name: 'AdminProfilePortfolio',
-    component: AdminProfilePortfolio,
-    meta: { requiresAuth: true, title: 'Управление портфолио' }
-  },
-  {
-    path: '/admin/profile/services',
-    name: 'AdminProfileServices',
-    component: AdminProfileServices,
-    meta: { requiresAuth: true, title: 'Управление услугами' }
   },
   {
     path: '/admin/appointments',
@@ -50,8 +39,26 @@ export const adminRoutes = [
   {
     path: '/admin/profile',
     name: 'AdminProfile',
-   component: AdminProfile,
+    component: AdminProfile,
     meta: { requiresAuth: true, title: 'Профиль' }
+  },
+  {
+    path: '/admin/profile/my-bookings',
+    name: 'AdminProfileMyBooking',
+    component: AdminProfileMyBooking,
+    meta: { requiresAuth: true, title: 'Управление моими записями' }
+  },
+   {
+    path: '/admin/profile/portfolio',
+    name: 'AdminProfilePortfolio',
+    component: AdminProfilePortfolio,
+    meta: { requiresAuth: true, title: 'Управление портфолио' }
+  },
+  {
+    path: '/admin/profile/services',
+    name: 'AdminProfileServices',
+    component: AdminProfileServices,
+    meta: { requiresAuth: true, title: 'Управление услугами' }
   }
 ]
 
@@ -90,12 +97,12 @@ const checkAuthStatus = async () => {
     }
   } catch (error) {
     console.error('🚫 Ошибка при проверке токена:', error.message)
-    
+
     if (error.response?.status === 401) {
       localStorage.removeItem(AUTH_TOKEN_KEY)
       localStorage.removeItem('tattoo_auth')
     }
-    
+
     return false
   }
 }
@@ -103,7 +110,7 @@ const checkAuthStatus = async () => {
 // Навигационный guard
 adminRouter.beforeEach(async (to, from, next) => {
   console.log('🔄 Переход на:', to.path)
-  
+
   // Устанавливаем заголовок страницы
   if (to.meta.title) {
     document.title = `${to.meta.title} | Tattoo Admin`
@@ -122,12 +129,12 @@ adminRouter.beforeEach(async (to, from, next) => {
 
     if (!isAuthenticated) {
       console.log('🚫 Доступ запрещен, перенаправляем на /admin/login')
-      
+
       // Сохраняем целевой путь для редиректа после входа
       if (to.path !== '/admin/login') {
         localStorage.setItem('redirectAfterLogin', to.fullPath)
       }
-      
+
       next('/admin/login')
     } else {
       console.log('✅ Доступ разрешен')

@@ -26,7 +26,7 @@
 </template>
 
 <script>
-import { useAuthStore } from '../../stores/auth'
+import { useAuthStore } from '../../stores/auth1'
 import { mapState } from 'pinia'
 
 export default {
